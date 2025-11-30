@@ -1,0 +1,98 @@
+﻿@page "/"
+@using PFormatter.Client.Services
+
+@inject AiService Ai
+
+<div class="home-page">
+    <div class="hero-section">
+        <div class="hero-icon">🤖</div>
+        <h1 class="hero-title">PFormatter AI</h1>
+        <p class="hero-subtitle">مساعدك الذكي للإنتاجية</p>
+    </div>
+
+    <div class="chat-container">
+        <div class="input-section">
+            <textarea class="chat-input" 
+                      @bind="prompt" 
+                      @bind:event="oninput"
+                      placeholder="💬 اسأل الذكاء الاصطناعي أي شيء..." 
+                      rows="3"
+                      @onkeydown="HandleKeyDown"></textarea>
+            <button class="send-btn" @onclick="Send" disabled="@isLoading">
+                @if (isLoading)
+                {
+                    <span class="loading-spinner">⏳</span>
+                }
+                else
+                {
+                    <span>🚀 إرسال</span>
+                }
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(reply))
+        {
+            <div class="response-section">
+                <div class="response-header">
+                    <span class="ai-badge">🤖 AI</span>
+                    <span class="response-label">الرد</span>
+                </div>
+                <div class="response-content">
+                    <pre>@reply</pre>
+                </div>
+                <div class="response-actions">
+                    <button class="action-btn" @onclick="CopyReply">📋 نسخ</button>
+                    <button class="action-btn" @onclick="ClearReply">🗑️ مسح</button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="quick-actions">
+        <h3>⚡ إجراءات سريعة</h3>
+        <div class="actions-grid">
+            <a href="/notes" class="action-card">
+                <span class="action-icon">📝</span>
+                <span class="action-label">الملاحظات</span>
+            </a>
+            <a href="/todo" class="action-card">
+                <span class="action-icon">✅</span>
+                <span class="action-label">المهام</span>
+            </a>
+       
+        </div>
+    </div>
+</div>
+
+@code {
+    string prompt = "";
+    string reply = "";
+    bool isLoading = false;
+
+    async Task Send()
+    {
+        if (string.IsNullOrWhiteSpace(prompt)) return;
+        
+        isLoading = true;
+        reply = await Ai.AskAsync(prompt) ?? "❌ لم يتم الحصول على رد";
+        isLoading = false;
+    }
+
+    async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && e.CtrlKey)
+        {
+            await Send();
+        }
+    }
+
+    void CopyReply()
+    {
+  
+    }
+
+    void ClearReply()
+    {
+        reply = "";
+    }
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0F172A" />
+            <stop offset="40%" stop-color="#1D4ED8" />
+            <stop offset="100%" stop-color="#7C3AED" />
+        </linearGradient>
+        <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#A7F3D0" />
+            <stop offset="100%" stop-color="#C4B5FD" />
+        </linearGradient>
+    </defs>
+    <rect width="1024" height="1024" fill="url(#bg)" rx="120" />
+    <circle cx="720" cy="304" r="260" fill="#FFFFFF" fill-opacity="0.12" />
+    <path d="M320 256h256c120.914 0 219 98.086 219 219s-98.086 219-219 219H432v174h-64V256zm64 64v274h144c85.081 0 155-69.919 155-155s-69.919-155-155-155z" fill="#FFFFFF" />
+    <path d="M320 228c-15.464 0-28 12.536-28 28v520c0 23.196 18.804 42 42 42h58V644h144c132.548 0 240-107.452 240-240S668.548 164 536 164H320z" fill="none" stroke="url(#accent)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="344" cy="328" r="34" fill="#C4B5FD" />
+    <text x="320" y="820" font-family="'Segoe UI', 'Inter', sans-serif" font-size="96" fill="#E0E7FF" letter-spacing="4">PFormatter</text>
+</svg>

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="PFormatter.Client/PFormatter.Client.csproj">
+    <Deploy />
+  </Project>
+</Solution>

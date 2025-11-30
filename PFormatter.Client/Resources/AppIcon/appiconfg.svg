@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="512" height="512" viewBox="0 0 512 512" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <defs>
+        <linearGradient id="strokeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#A7F3D0" />
+            <stop offset="100%" stop-color="#C4B5FD" />
+        </linearGradient>
+    </defs>
+    <path d="M176 128h120c66.274 0 120 53.726 120 120s-53.726 120-120 120h-88v96h-32V128zm32 32v144h88c48.601 0 88-39.399 88-88s-39.399-88-88-88z" fill="#FFFFFF" />
+    <path d="M176 112c-8.837 0-16 7.163-16 16v344c0 13.255 10.745 24 24 24h32v-96h88c75.111 0 136-60.889 136-136S379.111 128 304 128H176z" fill="none" stroke="url(#strokeGradient)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="176" cy="176" r="20" fill="#C4B5FD" />
+</svg>

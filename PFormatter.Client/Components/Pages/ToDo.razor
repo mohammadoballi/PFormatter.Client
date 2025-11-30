@@ -1,0 +1,301 @@
+﻿@page "/ToDo"
+@using PFormatter.Client.Models
+@using PFormatter.Client.Services
+@inject ToDoService ToDoDb
+@inject AiService Ai
+
+<div class="todo-page">
+    <div class="todo-header">
+        <h2>📋 قائمة المهام + AI ✨</h2>
+        <p class="subtitle">نظّم مهامك باستخدام الذكاء الاصطناعي</p>
+    </div>
+
+    <!-- Add New Task Section -->
+    <div class="add-task-section">
+        <div class="input-row">
+            <input class="task-input" 
+                   @bind="newTaskTitle" 
+                   @bind:event="oninput"
+                   placeholder="✏️ أضف مهمة جديدة..." 
+                   @onkeypress="HandleKeyPress" />
+            <select class="priority-select" @bind="newTaskPriority">
+                <option value="1">🟢 منخفض</option>
+                <option value="2">🟡 متوسط</option>
+                <option value="3">🔴 عالي</option>
+            </select>
+            <button class="btn-add-task" @onclick="AddTask">➕ إضافة</button>
+        </div>
+        
+        <!-- AI Goal Generator -->
+        <div class="ai-goal-section">
+            <input class="goal-input" 
+                   @bind="goalInput" 
+                   placeholder="🎯 أدخل هدفك وسيقترح عليك AI المهام..." />
+            <button class="btn-ai-generate" @onclick="GenerateFromGoal" disabled="@isLoading">
+                @(isLoading ? "⏳" : "🤖") توليد مهام من هدف
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="filter-tabs">
+        <button class="tab @(filter == "all" ? "active" : "")" @onclick="@(() => SetFilter("all"))">
+            📋 الكل (@(todos?.Count ?? 0))
+        </button>
+        <button class="tab @(filter == "pending" ? "active" : "")" @onclick="@(() => SetFilter("pending"))">
+            ⏳ قيد التنفيذ (@(todos?.Count(t => !t.IsCompleted) ?? 0))
+        </button>
+        <button class="tab @(filter == "completed" ? "active" : "")" @onclick="@(() => SetFilter("completed"))">
+            ✅ مكتملة (@(todos?.Count(t => t.IsCompleted) ?? 0))
+        </button>
+    </div>
+
+    <!-- Tasks List -->
+    <div class="tasks-container">
+        @if (todos == null)
+        {
+            <div class="loading">⏳ جاري التحميل...</div>
+        }
+        else if (!FilteredTodos.Any())
+        {
+            <div class="empty-state">
+                <span class="empty-icon">📝</span>
+                <p>لا توجد مهام بعد</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var task in FilteredTodos)
+            {
+                <div class="task-card @(task.IsCompleted ? "completed" : "") priority-@task.Priority @(selectedTask?.Id == task.Id ? "selected" : "")">
+                    <div class="task-main" @onclick="@(() => SelectTask(task))">
+                        <button class="check-btn" @onclick="@(() => ToggleComplete(task))" @onclick:stopPropagation="true">
+                            @(task.IsCompleted ? "✅" : "⬜")
+                        </button>
+                        <div class="task-content">
+                            <span class="task-title @(task.IsCompleted ? "done" : "")">@task.Title</span>
+                            @if (!string.IsNullOrEmpty(task.Description))
+                            {
+                                <p class="task-desc">@task.Description</p>
+                            }
+                            <div class="task-meta">
+                                <span class="priority-badge p-@task.Priority">
+                                    @GetPriorityLabel(task.Priority)
+                                </span>
+                                <span class="date">📅 @task.CreatedAt.ToString("MM/dd")</span>
+                            </div>
+                        </div>
+                        <button class="delete-btn" @onclick="@(() => DeleteTask(task))" @onclick:stopPropagation="true">🗑️</button>
+                    </div>
+
+                    @if (selectedTask?.Id == task.Id)
+                    {
+                        <div class="task-actions">
+                            <button class="ai-btn" @onclick="@(() => ImproveTask(task))" disabled="@isLoading">
+                                ✨ تحسين الصياغة
+                            </button>
+                            <button class="ai-btn" @onclick="@(() => SuggestSubtasks(task))" disabled="@isLoading">
+                                📋 اقتراح مهام فرعية
+                            </button>
+                            <button class="ai-btn" @onclick="@(() => EstimateTime(task))" disabled="@isLoading">
+                                ⏱️ تقدير الوقت
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </div>
+
+    <!-- AI Response Panel -->
+    @if (!string.IsNullOrEmpty(aiResponse))
+    {
+        <div class="ai-panel">
+            <div class="ai-panel-header">
+                <span>🤖 اقتراح الذكاء الاصطناعي</span>
+                <button class="close-btn" @onclick="@(() => aiResponse = "")">✕</button>
+            </div>
+            <div class="ai-panel-content">
+                <pre>@aiResponse</pre>
+            </div>
+            @if (suggestedTasks.Any() || (lastAiAction == "improve" && selectedTask != null))
+            {
+                <div class="suggested-actions">
+                    <button class="btn-apply" @onclick="ApplySuggestion">
+                        @(lastAiAction == "improve" ? "✅ تطبيق التحسين" : "✅ إضافة المهام")
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    List<ToDoItem>? todos;
+    ToDoItem? selectedTask;
+    string newTaskTitle = "";
+    int newTaskPriority = 2;
+    string goalInput = "";
+    string aiResponse = "";
+    bool isLoading = false;
+    string filter = "all";
+    List<string> suggestedTasks = new();
+    string lastAiAction = ""; // "improve", "subtasks", "estimate", "goal"
+
+    IEnumerable<ToDoItem> FilteredTodos => filter switch
+    {
+        "pending" => todos?.Where(t => !t.IsCompleted) ?? Enumerable.Empty<ToDoItem>(),
+        "completed" => todos?.Where(t => t.IsCompleted) ?? Enumerable.Empty<ToDoItem>(),
+        _ => todos ?? Enumerable.Empty<ToDoItem>()
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTasks();
+    }
+
+    async Task LoadTasks()
+    {
+        todos = await ToDoDb.GetAllAsync();
+    }
+
+    void SetFilter(string f) => filter = f;
+
+    void SelectTask(ToDoItem task)
+    {
+        selectedTask = selectedTask?.Id == task.Id ? null : task;
+    }
+
+    async Task HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AddTask();
+    }
+
+    async Task AddTask()
+    {
+        if (string.IsNullOrWhiteSpace(newTaskTitle)) return;
+
+        var task = new ToDoItem
+        {
+            Title = newTaskTitle,
+            Priority = newTaskPriority
+        };
+
+        await ToDoDb.SaveAsync(task);
+        newTaskTitle = "";
+        await LoadTasks();
+    }
+
+    async Task ToggleComplete(ToDoItem task)
+    {
+        await ToDoDb.ToggleCompleteAsync(task);
+        await LoadTasks();
+    }
+
+    async Task DeleteTask(ToDoItem task)
+    {
+        await ToDoDb.DeleteAsync(task);
+        if (selectedTask?.Id == task.Id) selectedTask = null;
+        await LoadTasks();
+    }
+
+    string GetPriorityLabel(int p) => p switch
+    {
+        3 => "🔴 عالي",
+        2 => "🟡 متوسط",
+        _ => "🟢 منخفض"
+    };
+
+    // AI Functions
+    async Task ImproveTask(ToDoItem task)
+    {
+        isLoading = true;
+        lastAiAction = "improve";
+        aiResponse = await Ai.ImproveTaskAsync(task.Title);
+        isLoading = false;
+    }
+
+    async Task SuggestSubtasks(ToDoItem task)
+    {
+        isLoading = true;
+        lastAiAction = "subtasks";
+        aiResponse = await Ai.SuggestSubtasksAsync(task.Title);
+        ParseTasksFromResponse();
+        isLoading = false;
+    }
+
+    async Task EstimateTime(ToDoItem task)
+    {
+        isLoading = true;
+        lastAiAction = "estimate";
+        aiResponse = await Ai.EstimateTimeAsync(task.Title);
+        isLoading = false;
+    }
+
+    async Task GenerateFromGoal()
+    {
+        if (string.IsNullOrWhiteSpace(goalInput)) return;
+
+        isLoading = true;
+        lastAiAction = "goal";
+        aiResponse = await Ai.GenerateTasksFromGoalAsync(goalInput);
+        ParseTasksFromResponse();
+        isLoading = false;
+    }
+
+    void ParseTasksFromResponse()
+    {
+        suggestedTasks.Clear();
+        if (string.IsNullOrEmpty(aiResponse)) return;
+
+        // Parse numbered list from AI response (e.g., "1. Task one\n2. Task two")
+        var lines = aiResponse.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var line in lines)
+        {
+            var cleaned = System.Text.RegularExpressions.Regex.Replace(line.Trim(), @"^[\d]+[\.\-\)]\s*", "");
+            if (!string.IsNullOrWhiteSpace(cleaned) && cleaned.Length > 2)
+            {
+                suggestedTasks.Add(cleaned);
+            }
+        }
+    }
+
+    async Task ApplySuggestion()
+    {
+        if (lastAiAction == "improve" && selectedTask != null)
+        {
+            // Apply improved title to selected task
+            var improvedTitle = aiResponse.Trim();
+            // Extract first line if multiple lines
+            var firstLine = improvedTitle.Split('\n')[0].Trim();
+            // Remove quotes if present
+            firstLine = firstLine.Trim('"', '«', '»', '"', '"');
+            
+            if (!string.IsNullOrWhiteSpace(firstLine))
+            {
+                selectedTask.Title = firstLine;
+                await ToDoDb.SaveAsync(selectedTask);
+                await LoadTasks();
+            }
+        }
+        else if ((lastAiAction == "subtasks" || lastAiAction == "goal") && suggestedTasks.Any())
+        {
+            // Create new tasks from suggestions
+            foreach (var taskTitle in suggestedTasks)
+            {
+                var newTask = new ToDoItem
+                {
+                    Title = taskTitle,
+                    Priority = selectedTask?.Priority ?? 2
+                };
+                await ToDoDb.SaveAsync(newTask);
+            }
+            await LoadTasks();
+            goalInput = "";
+        }
+
+        aiResponse = "";
+        suggestedTasks.Clear();
+        lastAiAction = "";
+    }
+}

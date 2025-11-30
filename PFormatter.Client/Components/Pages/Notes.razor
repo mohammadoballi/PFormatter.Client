@@ -1,0 +1,257 @@
+﻿@page "/Notes"
+@using PFormatter.App.Services
+@using PFormatter.Client.Models
+@using PFormatter.Client.Services
+@inject NoteService NotesDb
+@inject AiService Ai
+
+<div class="notes-page">
+    <div class="notes-header">
+        <h2>📝 ملاحظاتي + AI ✨</h2>
+        <p class="subtitle">دوّن أفكارك واستفد من الذكاء الاصطناعي</p>
+    </div>
+
+    <div class="notes-layout">
+        <!-- Notes Sidebar -->
+        <div class="notes-sidebar">
+            <button class="btn-new-note" @onclick="NewNote">
+                <span class="plus-icon">+</span>
+                ملاحظة جديدة
+            </button>
+
+            <div class="notes-list">
+                @if (notes == null)
+                {
+                    <div class="loading-notes">⏳ جاري التحميل...</div>
+                }
+                else if (!notes.Any())
+                {
+                    <div class="empty-notes">
+                        <span>📄</span>
+                        <p>لا توجد ملاحظات</p>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var n in notes)
+                    {
+                        <div class="note-card @(selected?.Id == n.Id ? "active" : "")"
+                             @onclick="@(() => SelectNote(n))">
+                            <div class="note-card-title">@(string.IsNullOrEmpty(n.Title) ? "بدون عنوان" : n.Title)</div>
+                            <div class="note-card-preview">@GetPreview(n.Content)</div>
+                            <div class="note-card-date">@n.UpdatedAt.ToString("yyyy/MM/dd - HH:mm")</div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Note Editor -->
+        <div class="note-editor">
+            @if (selected is not null)
+            {
+                <div class="editor-header">
+                    <input class="title-input" 
+                           @bind="selected.Title" 
+                           @bind:event="oninput" 
+                           placeholder="عنوان الملاحظة..." />
+                    <div class="editor-actions">
+                        <button class="btn-save" @onclick="Save">💾 حفظ</button>
+                        <button class="btn-delete" @onclick="Delete">🗑️ حذف</button>
+                    </div>
+                </div>
+
+                <textarea class="content-textarea"
+                          @bind="selected.Content"
+                          @bind:event="oninput"
+                          placeholder="اكتب ملاحظتك هنا..."></textarea>
+
+                <!-- AI Tools Panel -->
+                <div class="ai-tools-panel">
+                    <div class="ai-tools-header">
+                        <span>🤖 أدوات الذكاء الاصطناعي</span>
+                    </div>
+                    <div class="ai-tools-grid">
+                        <button class="ai-tool-btn" @onclick="ImproveWithAI" disabled="@isLoading">
+                            <span class="tool-icon">✨</span>
+                            <span class="tool-label">تحسين النص</span>
+                        </button>
+                        <button class="ai-tool-btn" @onclick="SummarizeWithAI" disabled="@isLoading">
+                            <span class="tool-icon">📋</span>
+                            <span class="tool-label">تلخيص</span>
+                        </button>
+                        <button class="ai-tool-btn" @onclick="ExpandWithAI" disabled="@isLoading">
+                            <span class="tool-icon">📝</span>
+                            <span class="tool-label">توسيع</span>
+                        </button>
+                        <button class="ai-tool-btn" @onclick="TranslateToEnglish" disabled="@isLoading">
+                            <span class="tool-icon">🌐</span>
+                            <span class="tool-label">ترجمة للإنجليزية</span>
+                        </button>
+                        <button class="ai-tool-btn" @onclick="TranslateToArabic" disabled="@isLoading">
+                            <span class="tool-icon">🌍</span>
+                            <span class="tool-label">ترجمة للعربية</span>
+                        </button>
+                        <button class="ai-tool-btn" @onclick="AskCustom" disabled="@isLoading">
+                            <span class="tool-icon">💬</span>
+                            <span class="tool-label">سؤال مخصص</span>
+                        </button>
+                    </div>
+
+                    @if (showCustomPrompt)
+                    {
+                        <div class="custom-prompt-section">
+                            <input class="custom-prompt-input" 
+                                   @bind="customPrompt" 
+                                   placeholder="اكتب طلبك للذكاء الاصطناعي..." />
+                            <button class="btn-send-prompt" @onclick="SendCustomPrompt">إرسال</button>
+                        </div>
+                    }
+                </div>
+
+                @if (isLoading)
+                {
+                    <div class="ai-loading">
+                        <div class="loading-spinner"></div>
+                        <span>الذكاء الاصطناعي يعمل...</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(aiResponse))
+                {
+                    <div class="ai-response-panel">
+                        <div class="ai-response-header">
+                            <span>🤖 نتيجة الذكاء الاصطناعي</span>
+                            <div class="ai-response-actions">
+                                <button class="btn-apply-ai" @onclick="ApplyAIResponse">✅ تطبيق</button>
+                                <button class="btn-close-ai" @onclick="@(() => aiResponse = "")">✕</button>
+                            </div>
+                        </div>
+                        <div class="ai-response-content">
+                            <pre>@aiResponse</pre>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="no-note-selected">
+                    <span class="empty-icon">📝</span>
+                    <h3>اختر ملاحظة أو أنشئ واحدة جديدة</h3>
+                    <p>استخدم الذكاء الاصطناعي لتحسين وتنظيم ملاحظاتك</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    List<Note>? notes;
+    Note? selected;
+    string aiResponse = "";
+    bool isLoading = false;
+    bool showCustomPrompt = false;
+    string customPrompt = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        notes = await NotesDb.GetNotesAsync();
+    }
+
+    void SelectNote(Note n) => selected = n;
+
+    string GetPreview(string content)
+    {
+        if (string.IsNullOrEmpty(content)) return "لا يوجد محتوى";
+        return content.Length > 50 ? content[..50] + "..." : content;
+    }
+
+    async Task NewNote()
+    {
+        var n = new Note { Title = "", Content = "" };
+        await NotesDb.SaveNoteAsync(n);
+        notes = await NotesDb.GetNotesAsync();
+        selected = notes?.FirstOrDefault(x => x.Id == n.Id) ?? n;
+    }
+
+    async Task Save()
+    {
+        if (selected == null) return;
+        await NotesDb.SaveNoteAsync(selected);
+        notes = await NotesDb.GetNotesAsync();
+    }
+
+    async Task Delete()
+    {
+        if (selected == null) return;
+        await NotesDb.DeleteNoteAsync(selected);
+        notes = await NotesDb.GetNotesAsync();
+        selected = null;
+    }
+
+    // AI Functions
+    async Task ImproveWithAI()
+    {
+        if (selected == null || string.IsNullOrWhiteSpace(selected.Content)) return;
+        isLoading = true;
+        aiResponse = await Ai.ImproveNoteAsync(selected.Content);
+        isLoading = false;
+    }
+
+    async Task SummarizeWithAI()
+    {
+        if (selected == null || string.IsNullOrWhiteSpace(selected.Content)) return;
+        isLoading = true;
+        aiResponse = await Ai.SummarizeNoteAsync(selected.Content);
+        isLoading = false;
+    }
+
+    async Task ExpandWithAI()
+    {
+        if (selected == null || string.IsNullOrWhiteSpace(selected.Content)) return;
+        isLoading = true;
+        aiResponse = await Ai.ExpandNoteAsync(selected.Content);
+        isLoading = false;
+    }
+
+    async Task TranslateToEnglish()
+    {
+        if (selected == null || string.IsNullOrWhiteSpace(selected.Content)) return;
+        isLoading = true;
+        aiResponse = await Ai.TranslateNoteAsync(selected.Content, "English");
+        isLoading = false;
+    }
+
+    async Task TranslateToArabic()
+    {
+        if (selected == null || string.IsNullOrWhiteSpace(selected.Content)) return;
+        isLoading = true;
+        aiResponse = await Ai.TranslateNoteAsync(selected.Content, "Arabic");
+        isLoading = false;
+    }
+
+    void AskCustom()
+    {
+        showCustomPrompt = !showCustomPrompt;
+    }
+
+    async Task SendCustomPrompt()
+    {
+        if (string.IsNullOrWhiteSpace(customPrompt)) return;
+        isLoading = true;
+        var fullPrompt = $"{customPrompt}\n\nالنص:\n{selected?.Content ?? ""}";
+        aiResponse = await Ai.AskAsync(fullPrompt) ?? "❌ لم يتم الحصول على رد";
+        isLoading = false;
+        showCustomPrompt = false;
+        customPrompt = "";
+    }
+
+    void ApplyAIResponse()
+    {
+        if (selected != null && !string.IsNullOrEmpty(aiResponse))
+        {
+            selected.Content = aiResponse;
+            aiResponse = "";
+        }
+    }
+}
